@@ -242,6 +242,33 @@
   }
 }
 
+/* ===== MOBILE LOGO FIX ===== */
+/* Keep the logo at its original 115px size on mobile — only tighten the
+   row padding and pull the logo in with a negative left margin so it sits
+   flush against the edge instead of leaving a big empty gap. */
+@media (max-width: 980px) {
+  .land-page-nav-row {
+    padding: 8px 14px;
+  }
+  .land-page-logo {
+    gap: 4px;
+  }
+  .land-page-logo-img {
+    height: 115px;
+    width: auto;
+    margin: -20px 0 -20px -14px;
+  }
+}
+@media (max-width: 480px) {
+  .land-page-nav-row {
+    padding: 6px 10px;
+  }
+  .land-page-logo-img {
+    margin: -20px 0 -20px -18px;
+  }
+}
+/* ===== END MOBILE LOGO FIX ===== */
+
 /* HAMBURGER */
 .land-page-burger {
   display: none;
