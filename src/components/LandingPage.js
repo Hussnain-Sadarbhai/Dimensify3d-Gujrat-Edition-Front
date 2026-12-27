@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Upload, Check, ArrowUp, MessageCircle, ArrowRight } from 'lucide-react';
+import { Upload, Check, ArrowUp, MessageCircle, ArrowRight, Images } from 'lucide-react';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useNavigate } from 'react-router-dom';
@@ -8,20 +8,38 @@ import logo from "../images/logo-1.png";
 import API_BASE_URL from "./apiConfig";
 import './LandingPage.css';
 
+const CATEGORIES = [
+  'Industrial Workflow Models',
+  'Mechanical Miniatures',
+  'Architectural Scale Models',
+  'Product Prototypes',
+  'Custom Engineering Projects',
+  'Production & Batch Manufacturing',
+];
+
+const GALLERY_API = `${API_BASE_URL}/api/gallery`;
+const LATEST_LIMIT = 4;
+
+const getUploadTime = (img) => {
+  const date = img.createdAt || img.uploadedAt || img.created_at || img.uploaded_at;
+  if (date) return new Date(date).getTime() || 0;
+  const id = String(img._id || img.id || '');
+  if (/^[a-f0-9]{24}$/i.test(id)) return parseInt(id.slice(0, 8), 16) * 1000; // MongoDB id
+  const version = String(img.url).match(/\/v(\d{10})\//); // Cloudinary URL
+  if (version) return Number(version[1]) * 1000;
+  const stamp = `${id} ${img.url}`.match(/1\d{12}/); // timestamp in file name
+  return stamp ? Number(stamp[0]) : 0;
+};
+
 export default function LandingPage() {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    requirementType: '',
-    file: null
-  });
-
+  const [formData, setFormData] = useState({ name: '', phone: '', email: '', requirementType: '', file: null });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [latestImages, setLatestImages] = useState([]);
+  const [galleryLoading, setGalleryLoading] = useState(true);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -32,8 +50,9 @@ export default function LandingPage() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Re-run after the gallery loads so the new cards are revealed too
   useEffect(() => {
-    const els = document.querySelectorAll('.land-page-reveal');
+    const els = document.querySelectorAll('.land-page-reveal:not(.land-page-in)');
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -47,7 +66,7 @@ export default function LandingPage() {
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, []);
+  }, [galleryLoading, latestImages]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -55,6 +74,38 @@ export default function LandingPage() {
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Fetch latest gallery images
+  useEffect(() => {
+    let alive = true;
+    const fetchLatest = async () => {
+      try {
+        const res = await fetch(GALLERY_API, { method: 'GET' });
+        const data = await res.json();
+        if (!alive) return;
+
+        if (data.success && data.gallery) {
+          // Take one from each category in turn, so undated photos still give a mix
+          const lists = CATEGORIES.map((category) =>
+            (data.gallery[category] || []).map((img) => ({ ...img, category }))
+          );
+          const longest = Math.max(0, ...lists.map((list) => list.length));
+          const all = [];
+          for (let i = 0; i < longest; i++) {
+            lists.forEach((list) => list[i] && all.push(list[i]));
+          }
+          all.sort((a, b) => getUploadTime(b) - getUploadTime(a));
+          setLatestImages(all.slice(0, LATEST_LIMIT));
+        }
+      } catch (err) {
+        console.error('Failed to fetch latest gallery images:', err);
+      } finally {
+        if (alive) setGalleryLoading(false);
+      }
+    };
+    fetchLatest();
+    return () => { alive = false; };
   }, []);
 
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -70,6 +121,12 @@ export default function LandingPage() {
     e.preventDefault();
     setMenuOpen(false);
     navigate('/ExploreFeatures');
+  };
+
+  const handleGallery = (e) => {
+    if (e) e.preventDefault();
+    setMenuOpen(false);
+    navigate('/gallery');
   };
 
   const handleChange = (e) => {
@@ -135,7 +192,7 @@ export default function LandingPage() {
   const solutions = [
     { title: 'Industrial Workflow Models', desc: 'Factory layouts, assembly lines, automation cells and material flow systems built to precise plant scale.', tags: ['Factory Layouts', 'Automation Cells'] },
     { title: 'Mechanical Miniatures', desc: 'Engine cutaways, gearboxes, EV battery models, machine assemblies and suspension systems.', tags: ['Engine Cutaways', 'EV Battery Models'] },
-    { title: 'Architectural Scale Models', desc: 'Residential projects, commercial buildings, townships, master plans and interior layouts.', tags: ['Townships', 'Master Plans'] },
+    { title: 'Architectural Scale Models', desc: 'Residential projects, commercial buildings, townships, master plans and interior layouts.', tags: ['Townships', 'Master Plans'], path: '/Architectural_Scale_Models' },
     { title: 'Product Prototypes', desc: 'Functional prototypes, investor demonstration models, product mockups and concept validation.', tags: ['Functional Protos', 'Investor Models'] },
     { title: 'Custom Engineering Projects', desc: 'Museum displays, exhibition models, educational kits and scientific demonstration pieces.', tags: ['Museum Displays', 'Educational Kits'] },
     { title: 'Production & Batch Manufacturing', desc: 'One-off custom parts, small production batches, tooling, jigs and fixtures, and repeat runs.', tags: ['Jigs & Fixtures', 'Batch Runs'] },
@@ -175,25 +232,23 @@ export default function LandingPage() {
     { n: '09', title: 'Delivery', desc: 'Pan-India, tracked and insured.' },
   ];
 
-  const stats = [
-    { n: '1,200+', l: 'Projects Delivered' },
-    { n: '48,000+', l: 'Hours Printed' },
-    { n: '14', l: 'Industries Served' },
-    { n: '60+', l: 'Cities Delivered To' },
-  ];
-
-  const testimonials = [
-    { quote: 'The tolerances on our gearbox cutaway were exact enough to use in technical training, not just for show.', who: 'Head of Engineering', org: 'Auto Component Manufacturer' },
-    { quote: 'Our township model closed a client decision that had been stuck for three months of renders.', who: 'Design Director', org: 'Architecture Studio' },
-    { quote: 'We moved from single prototype to an 800-piece pilot batch without changing vendors. That continuity mattered.', who: 'Product Manager', org: 'Industrial Equipment Company' },
-  ];
+  const navLinks = (
+    <>
+      <a href="#land-page-solutions" onClick={scrollToId('land-page-solutions')}>Solutions</a>
+      <a href="#land-page-industries" onClick={scrollToId('land-page-industries')}>Industries</a>
+      <a href="#land-page-process" onClick={scrollToId('land-page-process')}>Process</a>
+      <a href="#land-page-why" onClick={scrollToId('land-page-why')}>Why Models</a>
+      <a href="/gallery" onClick={handleGallery}>Gallery</a>
+      <a href="/ExploreFeatures" onClick={handleExploreMore}>Explore More</a>
+    </>
+  );
 
   const scrollTopButtonStyle = {
     position: 'fixed', bottom: '100px', right: '30px', width: '50px', height: '50px',
     borderRadius: '50%', backgroundColor: '#2563eb', color: 'white', border: 'none',
     cursor: 'pointer', display: showScrollTop ? 'flex' : 'none', alignItems: 'center',
     justifyContent: 'center', boxShadow: '0 4px 12px rgba(37,99,235,0.4)', zIndex: 1000,
-    transition: 'all 0.3s ease', outline: 'none'
+    transition: 'all 0.3s ease'
   };
 
   const whatsappButtonStyle = {
@@ -201,7 +256,20 @@ export default function LandingPage() {
     borderRadius: '50%', backgroundColor: '#25D366', color: 'white', border: 'none',
     cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
     boxShadow: '0 4px 12px rgba(37, 211, 102, 0.4)', zIndex: 1000, transition: 'all 0.3s ease',
-    outline: 'none', animation: 'landPageWhatsappPulse 2s infinite'
+    animation: 'landPageWhatsappPulse 2s infinite'
+  };
+
+  const hover = (scale, color) => (e) => {
+    e.currentTarget.style.transform = `scale(${scale})`;
+    e.currentTarget.style.backgroundColor = color;
+  };
+
+  const marquee = industries.map((ind) => ind.name);
+
+  const handleSolutionLearnMore = (path) => (e) => {
+    if (!path) return; // fall through to default anchor behavior
+    e.preventDefault();
+    navigate(path);
   };
 
   return (
@@ -216,14 +284,7 @@ export default function LandingPage() {
               <div className="land-page-brand-sub">3D Printing Solutions</div>
             </div>
           </a>
-          <nav className="land-page-nav-links">
-            <a href="#land-page-solutions" onClick={scrollToId('land-page-solutions')}>Solutions</a>
-            <a href="#land-page-industries" onClick={scrollToId('land-page-industries')}>Industries</a>
-            <a href="#land-page-process" onClick={scrollToId('land-page-process')}>Process</a>
-            <a href="#land-page-why" onClick={scrollToId('land-page-why')}>Why Models</a>
-            <a href="#land-page-testimonials" onClick={scrollToId('land-page-testimonials')}>Case Studies</a>
-            <a href="/ExploreFeatures" onClick={handleExploreMore}>Explore More</a>
-          </nav>
+          <nav className="land-page-nav-links">{navLinks}</nav>
           <div className="land-page-nav-cta">
             <a href="#land-page-quote" onClick={scrollToId('land-page-quote')} className="land-page-btn land-page-btn-primary">Request a Quote</a>
           </div>
@@ -240,12 +301,7 @@ export default function LandingPage() {
         </div>
 
         <div className={`land-page-mobile-nav ${menuOpen ? 'land-page-mobile-nav-open' : ''}`}>
-          <a href="#land-page-solutions" onClick={scrollToId('land-page-solutions')}>Solutions</a>
-          <a href="#land-page-industries" onClick={scrollToId('land-page-industries')}>Industries</a>
-          <a href="#land-page-process" onClick={scrollToId('land-page-process')}>Process</a>
-          <a href="#land-page-why" onClick={scrollToId('land-page-why')}>Why Models</a>
-          <a href="#land-page-testimonials" onClick={scrollToId('land-page-testimonials')}>Case Studies</a>
-          <a href="/ExploreFeatures" onClick={handleExploreMore}>Explore More</a>
+          {navLinks}
           <a href="#land-page-quote" onClick={scrollToId('land-page-quote')} className="land-page-btn land-page-btn-primary land-page-mobile-cta">Request a Quote</a>
         </div>
       </header>
@@ -280,25 +336,34 @@ export default function LandingPage() {
             </div>
 
             <div className="land-page-hero-visual land-page-reveal">
-              <svg viewBox="0 0 460 460" style={{ width: '100%', height: '100%', overflow: 'visible' }}>
-                <g className="land-page-floaty">
-                  <path d="M230 40 L400 130 V320 L230 410 L60 320 V130 Z" fill="none" stroke="#E7E9ED" strokeWidth="1.5" />
-                  <path d="M230 40 L230 225 L400 130 Z" fill="#2AA9E0" opacity="0.92" />
-                  <path d="M230 225 L230 410 L400 320 V130 Z" fill="#16305C" />
-                  <path d="M230 40 L230 225 L60 130 Z" fill="#5EC3EE" opacity="0.85" />
-                  <g stroke="#2563EB" strokeWidth="1" opacity="0.55">
-                    <line x1="60" y1="130" x2="20" y2="150" />
-                    <line x1="400" y1="130" x2="440" y2="150" />
-                  </g>
-                  <g fontFamily="monospace" fontSize="11" fill="#2563EB">
-                    <text x="0" y="165">184.2mm</text>
-                    <text x="405" y="165">SCALE 1:20</text>
-                  </g>
-                  <circle cx="230" cy="40" r="3" fill="#2563EB" />
-                  <circle cx="60" cy="130" r="3" fill="#2563EB" />
-                  <circle cx="400" cy="130" r="3" fill="#2563EB" />
-                </g>
-              </svg>
+              <div className="land-page-collage">
+                {[0, 1, 2, 3].map((i) => {
+                  const img = latestImages[i];
+                  if (!img) {
+                    return (
+                      <div
+                        key={i}
+                        className={`land-page-collage-tile land-page-collage-empty ${galleryLoading ? 'land-page-collage-loading' : ''}`}
+                      />
+                    );
+                  }
+                  return (
+                    <button
+                      type="button"
+                      key={i}
+                      className="land-page-collage-tile"
+                      onClick={handleGallery}
+                      aria-label={`View ${img.name || img.category} in gallery`}
+                    >
+                      <span className="land-page-collage-inner">
+                        <img className="land-page-collage-backdrop" src={img.url} alt="" aria-hidden="true" />
+                        <img className="land-page-collage-photo" src={img.url} alt={img.name || img.category} />
+                        <span className="land-page-collage-label">{img.category}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
@@ -306,10 +371,7 @@ export default function LandingPage() {
         {/* MARQUEE */}
         <div className="land-page-marquee-strip">
           <div className="land-page-marquee">
-            {['Automotive', 'Manufacturing', 'Architecture', 'Engineering', 'Education', 'Medical', 'Research', 'Robotics',
-              'Automotive', 'Manufacturing', 'Architecture', 'Engineering', 'Education', 'Medical', 'Research', 'Robotics'].map((t, i) => (
-              <span key={i}>{t}</span>
-            ))}
+            {[...marquee, ...marquee].map((t, i) => <span key={i}>{t}</span>)}
           </div>
         </div>
 
@@ -321,22 +383,24 @@ export default function LandingPage() {
               <h2>What can we build for you?</h2>
               <p>Six disciplines, one engineering process — from a single validation piece to production-scale runs.</p>
             </div>
-
             <div className="land-page-sol-grid">
-              {solutions.map((s, i) => (
-                <div className="land-page-sol-card land-page-reveal" key={i}>
+              {solutions.map((s) => (
+                <div className="land-page-sol-card land-page-reveal" key={s.title}>
                   <h3>{s.title}</h3>
                   <p>{s.desc}</p>
                   <div className="land-page-sol-tags">
-                    {s.tags.map((t, idx) => <span key={idx}>{t}</span>)}
+                    {s.tags.map((t) => <span key={t}>{t}</span>)}
                   </div>
-                  <a href="#land-page-quote" onClick={scrollToId('land-page-quote')} className="land-page-sol-link">
+                  <a
+                    href={s.path || '#land-page-quote'}
+                    onClick={s.path ? handleSolutionLearnMore(s.path) : scrollToId('land-page-quote')}
+                    className="land-page-sol-link"
+                  >
                     Learn more <ArrowRight size={14} />
                   </a>
                 </div>
               ))}
             </div>
-
             <div className="land-page-badge-run land-page-reveal"><span className="land-page-dot"></span> From 1 piece to large production runs</div>
           </div>
         </section>
@@ -349,8 +413,8 @@ export default function LandingPage() {
               <h2>Built for how your industry works</h2>
             </div>
             <div className="land-page-ind-grid">
-              {industries.map((ind, i) => (
-                <div className="land-page-ind-card land-page-reveal" key={i}>
+              {industries.map((ind) => (
+                <div className="land-page-ind-card land-page-reveal" key={ind.name}>
                   <h4>{ind.name}</h4>
                   <p>{ind.desc}</p>
                 </div>
@@ -367,8 +431,8 @@ export default function LandingPage() {
               <h2>From your brief to your dock</h2>
             </div>
             <div className="land-page-timeline">
-              {processSteps.map((step, i) => (
-                <div className="land-page-tl-step land-page-reveal" key={i}>
+              {processSteps.map((step) => (
+                <div className="land-page-tl-step land-page-reveal" key={step.n}>
                   <div className="land-page-tl-dot">{step.n}</div>
                   <h4>{step.title}</h4>
                   <p>{step.desc}</p>
@@ -401,8 +465,8 @@ export default function LandingPage() {
               <p>A rendering asks people to imagine. A physical model lets them decide — faster approvals, fewer revisions, clearer conversations.</p>
             </div>
             <div className="land-page-compare-grid">
-              {whyItems.map((w, i) => (
-                <div className="land-page-compare-card land-page-reveal" key={i}>
+              {whyItems.map((w) => (
+                <div className="land-page-compare-card land-page-reveal" key={w.num}>
                   <div className="land-page-compare-num">{w.num}</div>
                   <h4>{w.title}</h4>
                   <p>{w.desc}</p>
@@ -412,42 +476,47 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* STATS */}
-        <section className="land-page-pad-tight">
-          <div className="land-page-container">
-            <div className="land-page-stats-grid">
-              {stats.map((s, i) => (
-                <div className="land-page-stat land-page-reveal" key={i}>
-                  <div className="land-page-stat-n">{s.n}</div>
-                  <div className="land-page-stat-l">{s.l}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* TESTIMONIALS (Case Studies) */}
-        <section className="land-page-pad-tight" id="land-page-testimonials">
+        {/* LATEST GALLERY */}
+        <section className="land-page-pad-tight" id="land-page-gallery">
           <div className="land-page-container">
             <div className="land-page-sec-head land-page-reveal">
-              <span className="land-page-eyebrow">Client Trust</span>
-              <h2>Engineering teams rely on us</h2>
+              <span className="land-page-eyebrow">Our Work</span>
+              <h2>Latest from the gallery</h2>
+              <p>A quick look at recently completed models, prototypes and engineering builds.</p>
             </div>
-            <div className="land-page-test-grid">
-              {testimonials.map((t, i) => (
-                <div className="land-page-test-card land-page-reveal" key={i}>
-                  <div className="land-page-stars">★★★★★</div>
-                  <p>{t.quote}</p>
-                  <div className="land-page-test-who">
-                    <div className="land-page-test-avatar"></div>
-                    <div>
-                      <h5>{t.who}</h5>
-                      <span>{t.org}</span>
-                    </div>
-                  </div>
+
+            {galleryLoading ? (
+              <div className="land-page-gallery-loading">
+                <div className="land-page-gallery-spinner" />
+                <span>Loading latest work...</span>
+              </div>
+            ) : latestImages.length === 0 ? (
+              <div className="land-page-gallery-empty">
+                <Images size={40} />
+                <p>No gallery images yet. Check back soon for our latest builds.</p>
+              </div>
+            ) : (
+              <>
+                <div className="land-page-gallery-grid">
+                  {latestImages.map((img, i) => (
+                    <button
+                      key={img.id || `${img.url}-${i}`}
+                      className="land-page-gallery-card land-page-reveal"
+                      onClick={handleGallery}
+                      aria-label={`View ${img.name || img.category} in full gallery`}
+                    >
+                      <img src={img.url} alt={img.name || img.category} loading="lazy" decoding="async" />
+                      <span className="land-page-gallery-card-tag">{img.category}</span>
+                    </button>
+                  ))}
                 </div>
-              ))}
-            </div>
+                <div className="land-page-gallery-cta">
+                  <button className="land-page-btn land-page-btn-primary" onClick={handleGallery}>
+                    View More <ArrowRight size={16} />
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </section>
 
@@ -469,46 +538,25 @@ export default function LandingPage() {
 
               <div className="land-page-contact-right">
                 <form onSubmit={handleSubmit}>
-                  <div className="land-page-field">
-                    <label className="land-page-required-field">Name</label>
-                    <input
-                      type="text"
-                      name="name"
-                      required
-                      value={formData.name}
-                      onChange={handleChange}
-                      placeholder="Enter Your Name"
-                      disabled={isSubmitting}
-                      className="land-page-input"
-                    />
-                  </div>
-
-                  <div className="land-page-field">
-                    <label className="land-page-required-field">Phone</label>
-                    <input
-                      type="tel"
-                      name="phone"
-                      required
-                      value={formData.phone}
-                      onChange={handleChange}
-                      placeholder="Enter Your Phone Number"
-                      disabled={isSubmitting}
-                      className="land-page-input"
-                    />
-                  </div>
-
-                  <div className="land-page-field">
-                    <label className="land-page-optional-field">Email</label>
-                    <input
-                      type="email"
-                      name="email"
-                      value={formData.email}
-                      onChange={handleChange}
-                      placeholder="Enter Your Email (Optional)"
-                      disabled={isSubmitting}
-                      className="land-page-input"
-                    />
-                  </div>
+                  {[
+                    { name: 'name', label: 'Name', type: 'text', required: true, placeholder: 'Enter Your Name' },
+                    { name: 'phone', label: 'Phone', type: 'tel', required: true, placeholder: 'Enter Your Phone Number' },
+                    { name: 'email', label: 'Email', type: 'email', required: false, placeholder: 'Enter Your Email (Optional)' },
+                  ].map((f) => (
+                    <div className="land-page-field" key={f.name}>
+                      <label className={f.required ? 'land-page-required-field' : 'land-page-optional-field'}>{f.label}</label>
+                      <input
+                        type={f.type}
+                        name={f.name}
+                        required={f.required}
+                        value={formData[f.name]}
+                        onChange={handleChange}
+                        placeholder={f.placeholder}
+                        disabled={isSubmitting}
+                        className="land-page-input"
+                      />
+                    </div>
+                  ))}
 
                   <div className="land-page-field">
                     <label className="land-page-required-field">Requirement Type</label>
@@ -533,13 +581,11 @@ export default function LandingPage() {
                     <div className="land-page-file-upload-area">
                       <Upload size={26} />
                       <p>STL, OBJ, STEP, IGES, DWG, PDF, PNG, JPG up to 10MB</p>
-
                       {formData.file && (
                         <p className="land-page-file-selected">
                           <Check size={16} /> Selected: {formData.file.name}
                         </p>
                       )}
-
                       <input
                         type="file"
                         name="file"
@@ -576,14 +622,8 @@ export default function LandingPage() {
       <button
         onClick={scrollToTop}
         style={scrollTopButtonStyle}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.transform = 'scale(1.1)';
-          e.currentTarget.style.backgroundColor = '#1e40af';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.transform = 'scale(1)';
-          e.currentTarget.style.backgroundColor = '#2563eb';
-        }}
+        onMouseEnter={hover(1.1, '#1e40af')}
+        onMouseLeave={hover(1, '#2563eb')}
         aria-label="Scroll to top"
       >
         <ArrowUp size={24} />
@@ -592,14 +632,8 @@ export default function LandingPage() {
       <button
         onClick={handleWhatsAppClick}
         style={whatsappButtonStyle}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.transform = 'scale(1.1)';
-          e.currentTarget.style.backgroundColor = '#128C7E';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.transform = 'scale(1)';
-          e.currentTarget.style.backgroundColor = '#25D366';
-        }}
+        onMouseEnter={hover(1.1, '#128C7E')}
+        onMouseLeave={hover(1, '#25D366')}
         aria-label="Contact us on WhatsApp"
       >
         <MessageCircle size={28} />

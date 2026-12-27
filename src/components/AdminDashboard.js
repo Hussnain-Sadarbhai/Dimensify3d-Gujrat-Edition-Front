@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { CreditCard, Plus, History, ArrowDownCircle, HelpCircle,UserCheck, ShoppingCart, Paperclip, ListOrdered, LogOut, LucideListOrdered, HomeIcon, Moon, PaperclipIcon, LucidePaperclip, ListCheck } from 'lucide-react';
+import { CreditCard, Plus, History, ArrowDownCircle, HelpCircle, UserCheck, ShoppingCart, Paperclip, ListOrdered, LogOut, LucideListOrdered, HomeIcon, Moon, PaperclipIcon, LucidePaperclip, ListCheck, Image } from 'lucide-react';
 import logo from "../images/logo-1.png"
 import { useNavigate } from 'react-router-dom';
 
@@ -159,6 +159,10 @@ function AdminDashboard() {
         navigate("/adminordermng")
     }
 
+    function goManageGallery(){
+        navigate("/managegallery")
+    }
+
     const menuItems = [
         {
             title: 'Help Requests',
@@ -225,6 +229,12 @@ function AdminDashboard() {
             icon:ListCheck,
             onClick: goMngOrd,
             description: 'Manage Orders Priority'
+        },
+        {
+            title: 'Gallery Management',
+            icon:Image,
+            onClick: goManageGallery,
+            description: 'Add and delete gallery photos'
         },
         {
             title: 'Admin Online Store Dashboard',

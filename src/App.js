@@ -51,6 +51,9 @@ import TapqDocs from "./components/TapqDocs";
 import AdminSoa from "./components/AdminSoa";
 import LandingPage from "./components/LandingPage";
 import AdminOrdrMang from "./components/AdminOrdrMang";
+import Gallery from "./components/Gallery";
+import AdminManageGallery from "./components/AdminManageGallery";
+import Architectural from "./components/Architectural";
 
 // Protected Route Component
 const ProtectedAdminRoute = ({ children }) => {
@@ -100,6 +103,8 @@ function App() {
             <Route path="/account" element={<Account />} />
             <Route path="/itemdetails" element={<ItemDetails />} />
             <Route path="/myhelprequest" element={<MyHelpReq />} />
+            <Route path="/gallery" element={<Gallery />} />
+            <Route path="/Architectural_Scale_Models" element={<Architectural />} />
 
             {/* Protected Admin Routes */}
             <Route
@@ -243,6 +248,14 @@ function App() {
               element={
                 <ProtectedAdminRoute>
                   <AdminOrdrMang />
+                </ProtectedAdminRoute>
+              }
+            />
+            <Route
+              path="/managegallery"
+              element={
+                <ProtectedAdminRoute>
+                  <AdminManageGallery />
                 </ProtectedAdminRoute>
               }
             />

@@ -139,11 +139,36 @@ export default function Footer() {
         <div style={styles.divider}></div>
 
         {/* Bottom Bar */}
-        <div style={styles.bottomBar}>
-          <p style={styles.copyright}>
+        <div className="footer-bottom-bar" style={styles.bottomBar}>
+          <p className="footer-bottom-item" style={styles.copyright}>
             © {currentYear} <span style={styles.brandName}>Dimensify3D</span>. All rights reserved.
           </p>
-          <p style={styles.madeWith}>
+
+          <div className="footer-bottom-item" style={styles.developerBlock}>
+            <span>
+              Developed by{' '}
+              <a
+                href="https://aksoftwareco.in/"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={styles.developerLink}
+                className="developer-link"
+              >
+                AK Software Developers
+              </a>
+            </span>
+            <a
+              href="https://aksoftwareco.in/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={styles.developerUrl}
+              className="developer-link footer-dev-url"
+            >
+              https://aksoftwareco.in/
+            </a>
+          </div>
+
+          <p className="footer-bottom-item" style={styles.madeWith}>
             Made with <span style={styles.heart}>❤</span> in India
           </p>
         </div>
@@ -232,6 +257,23 @@ export default function Footer() {
           box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
         }
 
+        /* Developer Link Hover */
+        .developer-link {
+          transition: color 0.3s ease;
+        }
+
+        .developer-link:hover {
+          color: #ffffff;
+          text-decoration: underline;
+        }
+
+        /* Keep the full URL on its own line */
+        .footer-dev-url {
+          display: inline-block;
+          white-space: nowrap;
+          margin-top: 2px;
+        }
+
         /* Heart Animation */
         @keyframes heartbeat {
           0%, 100% { transform: scale(1); }
@@ -243,16 +285,36 @@ export default function Footer() {
           animation: heartbeat 1s infinite;
         }
 
-        /* Responsive */
+        /* Responsive footer columns */
         @media (max-width: 768px) {
           .footer-content {
             grid-template-columns: 1fr !important;
             gap: 40px !important;
           }
-          
-          .bottom-bar {
+        }
+
+        /* Bottom bar: stack cleanly on smaller screens so nothing is cut off */
+        @media (max-width: 900px) {
+          .footer-bottom-bar {
             flex-direction: column !important;
-            gap: 10px !important;
+            flex-wrap: wrap !important;
+            justify-content: center !important;
+            gap: 8px !important;
+            text-align: center;
+          }
+          .footer-bottom-item {
+            white-space: normal !important;
+            word-break: break-word;
+            line-height: 1.5;
+            font-size: 0.85rem !important;
+          }
+        }
+
+        /* Very small screens: allow the URL to wrap without breaking mid-word awkwardly */
+        @media (max-width: 420px) {
+          .footer-dev-url {
+            white-space: normal;
+            word-break: break-all;
           }
         }
       `}</style>
@@ -266,6 +328,8 @@ const styles = {
     color: '#fff',
     position: 'relative',
     marginTop: '0',
+    // Extra bottom breathing room so the floating scroll/WhatsApp buttons never cover the text
+    paddingBottom: '90px',
   },
   waveSeparator: {
     position: 'relative',
@@ -284,7 +348,7 @@ const styles = {
   container: {
     maxWidth: '1200px',
     margin: '0 auto',
-    padding: '60px 20px 30px',
+    padding: '60px 20px 20px',
   },
   footerContent: {
     display: 'grid',
@@ -408,22 +472,46 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     gap: '15px',
+    width: '100%',
   },
   copyright: {
     fontSize: '0.9rem',
     color: '#a0a0a0',
     margin: 0,
+    whiteSpace: 'nowrap',
   },
   brandName: {
     color: '#00d4ff',
     fontWeight: '600',
   },
+  developerBlock: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    fontSize: '0.9rem',
+    color: '#a0a0a0',
+    margin: 0,
+    whiteSpace: 'nowrap',
+    lineHeight: 1.4,
+  },
+  developerLink: {
+    color: '#00d4ff',
+    fontWeight: '600',
+    textDecoration: 'none',
+  },
+  developerUrl: {
+    color: '#00d4ff',
+    fontWeight: '600',
+    textDecoration: 'none',
+    fontSize: '0.85rem',
+  },
   madeWith: {
     fontSize: '0.9rem',
     color: '#a0a0a0',
     margin: 0,
+    whiteSpace: 'nowrap',
   },
   heart: {
     color: '#ff4757',
